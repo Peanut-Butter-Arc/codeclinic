@@ -1,0 +1,525 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Clinical surfaces */
+  --bg-canvas: light-dark(#f1f5f9, #070b14);
+  --bg-grid: light-dark(rgb(15 23 42 / 0.045), rgb(148 163 184 / 0.05));
+  --bg-header: light-dark(rgb(255 255 255 / 0.88), rgb(9 14 26 / 0.88));
+  --bg-panel: light-dark(#ffffff, #0d1424);
+  --bg-subtle: light-dark(#f8fafc, #111a2e);
+  --bg-elevated: light-dark(#f1f5f9, #162038);
+  --bg-editor: #090f1d;
+  --bg-editor-gutter: #060a14;
+
+  /* Borders */
+  --border-subtle: light-dark(#e2e8f0, #1e293b);
+  --border-strong: light-dark(#cbd5e1, #334155);
+  --border-editor: light-dark(#1e293b, #233048);
+
+  /* Ink */
+  --ink-primary: light-dark(#0f172a, #f1f5f9);
+  --ink-secondary: light-dark(#334155, #cbd5e1);
+  --ink-muted: light-dark(#475569, #94a3b8);
+  --ink-editor: #e2e8f0;
+  --ink-editor-muted: #64748b;
+
+  /* Surgical Teal Accent */
+  --accent: light-dark(#0f766e, #14b8a6);
+  --accent-strong: light-dark(#0f766e, #2dd4bf);
+  --accent-soft: light-dark(rgb(13 148 136 / 0.1), rgb(20 184 166 / 0.14));
+  --accent-border: light-dark(rgb(13 148 136 / 0.35), rgb(45 212 191 / 0.35));
+  --accent-ink: light-dark(#ffffff, #042f2e);
+
+  /* Clinical Status Tokens (WCAG AA+ contrast on respective backgrounds) */
+  --amber: light-dark(#d97706, #f59e0b);
+  --amber-text: light-dark(#92400e, #fbbf24);
+  --amber-soft: light-dark(rgb(245 158 11 / 0.12), rgb(245 158 11 / 0.14));
+  --amber-border: light-dark(rgb(217 119 6 / 0.38), rgb(245 158 11 / 0.4));
+
+  --emerald: light-dark(#059669, #10b981);
+  --emerald-text: light-dark(#065f46, #34d399);
+  --emerald-soft: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.14));
+  --emerald-border: light-dark(rgb(5 150 105 / 0.35), rgb(16 185 129 / 0.38));
+
+  --rose: light-dark(#e11d48, #f43f5e);
+  --rose-text: light-dark(#9f1239, #fb7185);
+  --rose-soft: light-dark(rgb(244 63 94 / 0.11), rgb(244 63 94 / 0.15));
+  --rose-border: light-dark(rgb(225 29 72 / 0.35), rgb(244 63 94 / 0.42));
+
+  --sky-text: light-dark(#0369a1, #38bdf8);
+  --sky-soft: light-dark(rgb(14 165 233 / 0.11), rgb(56 189 248 / 0.14));
+  --sky-border: light-dark(rgb(2 132 199 / 0.35), rgb(56 189 248 / 0.35));
+
+  /* Shadows (single value per light-dark() call) */
+  --shadow-panel:
+    0 1px 2px light-dark(rgb(15 23 42 / 0.05), rgb(255 255 255 / 0.03)),
+    0 12px 30px -16px light-dark(rgb(15 23 42 / 0.12), rgb(0 0 0 / 0.68));
+  --shadow-dialog: 0 24px 72px -12px rgb(2 6 23 / 0.65);
+
+  /* Editor line metric shared by gutter, highlight overlay, and textarea */
+  --editor-font-size: 13px;
+  --editor-line-height: 22px;
+  --editor-pad-block: 14px;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(ellipse 65% 40% at 15% -5%, light-dark(rgb(13 148 136 / 0.08), rgb(20 184 166 / 0.11)), transparent 70%),
+      radial-gradient(ellipse 50% 35% at 90% 0%, light-dark(rgb(14 165 233 / 0.06), rgb(56 189 248 / 0.08)), transparent 70%),
+      linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    background-attachment: fixed;
+    color: var(--ink-primary);
+    min-block-size: 100dvh;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  :where(a:any-link, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+  }
+}
+
+/* Visually hidden utility (opts out when focused or active for skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* Clinical panels */
+.clinic-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow-panel);
+}
+
+/* Theme toggle icon visibility driven purely by color-scheme media query + meta override */
+.theme-toggle-light-icon {
+  display: inline-flex;
+}
+.theme-toggle-dark-icon {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .theme-toggle-light-icon {
+    display: none;
+  }
+  .theme-toggle-dark-icon {
+    display: inline-flex;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle-light-icon {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle-dark-icon {
+  display: inline-flex;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle-light-icon {
+  display: inline-flex;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle-dark-icon {
+  display: none;
+}
+
+/* Accessible single-row tabs with non-color underline indicator (zero layout shift) */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.clinic-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 2rem;
+  --fade-size: 2.25rem;
+  --fade-dir: right;
+  --fade-start-pos: 0;
+  --fade-end-pos: 100%;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation: clinic-fade-start linear both, clinic-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+
+.clinic-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes clinic-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes clinic-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
+.clinic-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  min-block-size: 2.5rem;
+  color: var(--ink-muted);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.clinic-tab:hover {
+  color: var(--ink-primary);
+  background-color: var(--bg-subtle);
+}
+
+.clinic-tab[aria-selected="true"] {
+  color: var(--accent-strong);
+  background-color: var(--accent-soft);
+}
+
+.clinic-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2.5px solid var(--accent-strong);
+}
+
+/* Native modal dialog styling (never set display unconditionally on dialog) */
+dialog.clinic-dialog {
+  padding: 0;
+  margin: auto;
+  inline-size: min(52rem, calc(100vw - 1.5rem));
+  max-block-size: min(86dvh, 48rem);
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  background-color: var(--bg-panel);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-dialog);
+}
+
+dialog.clinic-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.clinic-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.clinic-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(2 6 23 / 0.62);
+  backdrop-filter: blur(4px);
+}
+
+/* Responsive counterexample table with container query stacked layout */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  container-type: inline-size;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.625rem;
+  background-color: var(--bg-subtle);
+}
+
+.clinic-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.75rem;
+  --label-1: "Case";
+  --label-2: "Input";
+  --label-3: "Expected";
+  --label-4: "Actual";
+  --label-5: "Status";
+  --label-6: "Time";
+  --label-7: "Trace";
+}
+
+.clinic-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg-elevated);
+}
+
+.clinic-table th,
+.clinic-table td {
+  padding: 0.5rem 0.625rem;
+  border-block-end: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+.clinic-table thead th {
+  font-weight: 600;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.clinic-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--bg-panel);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.clinic-table tbody tr:last-child th,
+.clinic-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+@container (width < 520px) {
+  .clinic-table,
+  .clinic-table thead,
+  .clinic-table tbody,
+  .clinic-table tr,
+  .clinic-table th,
+  .clinic-table td {
+    display: block;
+  }
+
+  .clinic-table thead {
+    display: none;
+  }
+
+  .clinic-table tbody tr {
+    margin: 0.5rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    background-color: var(--bg-panel);
+    overflow: hidden;
+  }
+
+  .clinic-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    background-color: var(--bg-elevated);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .clinic-table td {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .clinic-table td:last-child {
+    border-block-end: 0;
+  }
+
+  .clinic-table td:nth-child(2)::before {
+    content: var(--label-2);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .clinic-table td:nth-child(3)::before {
+    content: var(--label-3);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .clinic-table td:nth-child(4)::before {
+    content: var(--label-4);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .clinic-table td:nth-child(5)::before {
+    content: var(--label-5);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .clinic-table td:nth-child(6)::before {
+    content: var(--label-6);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .clinic-table td:nth-child(7)::before {
+    content: var(--label-7);
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Native progress bars styled with clinical accent */
+progress.clinic-progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+
+progress.clinic-progress::-webkit-progress-bar {
+  background-color: var(--bg-elevated);
+  border-radius: 999px;
+}
+
+progress.clinic-progress::-webkit-progress-value {
+  background-color: var(--accent);
+  border-radius: 999px;
+  transition: inline-size 300ms ease;
+}
+
+progress.clinic-progress::-moz-progress-bar {
+  background-color: var(--accent);
+  border-radius: 999px;
+}
+
+progress.clinic-progress[data-tone="amber"]::-webkit-progress-value {
+  background-color: var(--amber);
+}
+progress.clinic-progress[data-tone="amber"]::-moz-progress-bar {
+  background-color: var(--amber);
+}
+
+progress.clinic-progress[data-tone="emerald"]::-webkit-progress-value {
+  background-color: var(--emerald);
+}
+progress.clinic-progress[data-tone="emerald"]::-moz-progress-bar {
+  background-color: var(--emerald);
+}
+
+/* Thin clinical scrollbars */
+.clinic-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Live pulsing ring for active agents */
+@keyframes clinic-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.18);
+  }
+}
+
+.clinic-pulse-dot {
+  animation: clinic-pulse 1.35s ease-in-out infinite;
+}
+
+/* Code editor shared metrics */
+.editor-line-metrics {
+  font-family: var(--font-mono);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  tab-size: 2;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .clinic-tablist {
+    animation: none;
+    mask: none;
+  }
+}
