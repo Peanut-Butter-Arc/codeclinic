@@ -171,4 +171,5 @@ Server route handlers emit low-cardinality observability metrics via `metric()` 
 - `clinic.verify.duration_ms`
 
 ### Live Demo
-- **Live Vercel Demo URL:** `TBD — deploy via Vercel`
+- **Live Vercel Production URL:** https://codeclinic-delat2.vercel.app
+- **GitHub Repository:** https://github.com/Peanut-Butter-Arc/codeclinic
