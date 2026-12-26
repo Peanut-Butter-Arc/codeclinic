@@ -9,6 +9,7 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  ShieldAlert,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -21,6 +22,7 @@ import { z } from 'zod';
 import {
   CATEGORY_META,
   CUSTOM_CASE_ID,
+  HARDCODED_CHEAT_SNIPPETS,
   formatArgsCall,
   formatClinicalValue,
 } from './clinic-utils';
@@ -44,6 +46,7 @@ interface CodeWorkbenchProps {
   onRunRounds: () => void;
   onVerifyFix: () => void;
   onResetCase: () => void;
+  onCheatDemoLoaded?: () => void;
 }
 
 const DIFFICULTY_STYLES: Record<PublicClinicalCase['difficulty'], string> = {
@@ -72,12 +75,14 @@ export function CodeWorkbench({
   onRunRounds,
   onVerifyFix,
   onResetCase,
+  onCheatDemoLoaded,
 }: CodeWorkbenchProps) {
   const editorId = useId();
   const fnInputId = useId();
   const descInputId = useId();
   const customTestsInputId = useId();
   const suspectHintId = useId();
+  const cheatHintId = useId();
 
   const gutterRef = useRef<HTMLDivElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
@@ -96,6 +101,15 @@ export function CodeWorkbench({
   const isBusy = isDiagnosing || isVerifying;
   const canSubmit = code.trim().length > 0 && functionName.trim().length > 0;
   const activeTests = isCustomCase ? customTests : (activeCase?.seedTests ?? []);
+  const cheatSnippet =
+    !isCustomCase && activeCase ? (HARDCODED_CHEAT_SNIPPETS[activeCase.id] ?? null) : null;
+  const isCheatDemoActive = Boolean(cheatSnippet && code === cheatSnippet);
+
+  const handleLoadCheatDemo = () => {
+    if (!cheatSnippet) return;
+    onCodeChange(cheatSnippet);
+    onCheatDemoLoaded?.();
+  };
 
   const handleEditorScroll = (event: React.UIEvent<HTMLTextAreaElement>) => {
     const { scrollTop, scrollLeft } = event.currentTarget;
@@ -417,7 +431,43 @@ export function CodeWorkbench({
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Reset Case</span>
         </button>
+
+        {cheatSnippet ? (
+          <>
+            <button
+              type="button"
+              onClick={handleLoadCheatDemo}
+              disabled={isBusy}
+              aria-describedby={cheatHintId}
+              title="Inserts a fake shortcut that only hardcodes the visible seed outputs so you can click Verify My Fix and watch VerifierAgent catch hardcoding."
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 text-xs font-semibold text-[var(--amber-text)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Test Hardcoded Cheat</span>
+            </button>
+            <span id={cheatHintId} className="visually-hidden">
+              Inserts a fake shortcut matching only the visible seed outputs so VerifierAgent can
+              demonstrate anti-hardcoding detection using hidden generalization tests.
+            </span>
+          </>
+        ) : null}
       </div>
+
+      {isCheatDemoActive ? (
+        <div
+          role="note"
+          className="flex items-start gap-2 border-b border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-2.5 text-xs text-[var(--amber-text)]"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong className="font-semibold">Judge Demo Loaded:</strong> This shortcut hardcodes
+            the visible tests only. Click{' '}
+            <strong className="font-semibold">&lsquo;Verify My Fix&rsquo;</strong> to watch{' '}
+            <code className="font-mono font-semibold">VerifierAgent</code> catch it with hidden
+            generalization tests.
+          </p>
+        </div>
+      ) : null}
 
       {/* Seed tests contract */}
       <div className="px-4 py-3">

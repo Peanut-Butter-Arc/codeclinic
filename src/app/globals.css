@@ -87,11 +87,12 @@
   body {
     background-color: var(--bg-canvas);
     background-image:
-      radial-gradient(ellipse 65% 40% at 15% -5%, light-dark(rgb(13 148 136 / 0.08), rgb(20 184 166 / 0.11)), transparent 70%),
-      radial-gradient(ellipse 50% 35% at 90% 0%, light-dark(rgb(14 165 233 / 0.06), rgb(56 189 248 / 0.08)), transparent 70%),
+      radial-gradient(ellipse 70% 42% at 14% -6%, light-dark(rgb(13 148 136 / 0.11), rgb(20 184 166 / 0.15)), transparent 68%),
+      radial-gradient(ellipse 55% 38% at 88% -2%, light-dark(rgb(14 165 233 / 0.09), rgb(56 189 248 / 0.12)), transparent 66%),
+      radial-gradient(ellipse 40% 30% at 50% 102%, light-dark(rgb(245 158 11 / 0.04), rgb(245 158 11 / 0.06)), transparent 70%),
       linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
       linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
     background-attachment: fixed;
     color: var(--ink-primary);
     min-block-size: 100dvh;
@@ -138,6 +139,118 @@
   border: 1px solid var(--border-subtle);
   border-radius: 0.875rem;
   box-shadow: var(--shadow-panel);
+}
+
+/* Flagship landing hero strip with subtle light-dark aware radial ambient glow */
+.clinic-hero {
+  background-color: var(--bg-panel);
+  background-image:
+    radial-gradient(ellipse 52% 95% at 6% 12%, light-dark(rgb(13 148 136 / 0.12), rgb(20 184 166 / 0.18)), transparent 70%),
+    radial-gradient(ellipse 46% 85% at 94% 0%, light-dark(rgb(14 165 233 / 0.1), rgb(56 189 248 / 0.14)), transparent 72%),
+    radial-gradient(ellipse 36% 70% at 65% 110%, light-dark(rgb(245 158 11 / 0.06), rgb(245 158 11 / 0.09)), transparent 68%);
+  border: 1px solid var(--border-strong);
+  border-radius: 0.875rem;
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.06)),
+    var(--shadow-panel);
+}
+
+.clinic-hero-pillar {
+  background-color: light-dark(rgb(255 255 255 / 0.82), rgb(15 23 42 / 0.62));
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.625rem;
+  backdrop-filter: blur(6px);
+}
+
+/* Container-aware 4-agent circuit layout */
+.agent-circuit-container {
+  container-type: inline-size;
+}
+
+.agent-circuit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.agent-circuit-arrow {
+  display: none;
+}
+
+@container (min-width: 500px) {
+  .agent-circuit-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.875rem;
+  }
+
+  .agent-circuit-item {
+    position: relative;
+  }
+
+  .agent-circuit-arrow {
+    display: inline-flex;
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: -0.78rem;
+    transform: translateY(-50%);
+    z-index: 2;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+}
+
+/* Connected state-machine stepper nodes */
+.stepper-node-glow-bug {
+  box-shadow: 0 0 0 4px var(--amber-soft), 0 0 14px -2px var(--amber-border);
+}
+
+.stepper-node-glow-neutral {
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 0 14px -2px var(--accent-border);
+}
+
+.stepper-node-glow-fix {
+  box-shadow: 0 0 0 4px var(--emerald-soft), 0 0 14px -2px var(--emerald-border);
+}
+
+/* Accessible Clinical Mastery Index SVG ring */
+.clinic-mastery-track {
+  stroke: var(--bg-elevated);
+}
+
+.clinic-mastery-fill {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease;
+}
+
+.clinic-mastery-fill[data-level="unassessed"] {
+  stroke: var(--border-strong);
+}
+
+.clinic-mastery-fill[data-level="developing"] {
+  stroke: var(--amber);
+}
+
+.clinic-mastery-fill[data-level="proficient"] {
+  stroke: var(--accent);
+}
+
+.clinic-mastery-fill[data-level="mastered"] {
+  stroke: var(--emerald);
+}
+
+@media (forced-colors: active) {
+  .clinic-mastery-track {
+    stroke: Canvas;
+  }
+  .clinic-mastery-fill {
+    stroke: CanvasText;
+  }
+}
+
+/* Active category card accent highlight */
+.clinic-category-active {
+  border-color: var(--accent-border);
+  box-shadow: inset 0 0 0 1px var(--accent-border), 0 6px 18px -12px light-dark(rgb(13 148 136 / 0.4), rgb(45 212 191 / 0.35));
 }
 
 /* Theme toggle icon visibility driven purely by color-scheme media query + meta override */

@@ -16,14 +16,21 @@ import {
   AdaptionMemoryContext,
   AdaptionStatus,
   HintStyle,
+  MisconceptionCategory,
   StudentMemoryProfile,
 } from '@/lib/types/clinic';
-import { CATEGORY_META, CORE_CLINICAL_CATEGORIES, formatClockTime } from './clinic-utils';
+import {
+  CATEGORY_META,
+  CORE_CLINICAL_CATEGORIES,
+  formatClockTime,
+  getMasteryLevelMeta,
+} from './clinic-utils';
 
 interface AdaptionMemoryPanelProps {
   profile: StudentMemoryProfile;
   memoryContext: AdaptionMemoryContext;
   status: AdaptionStatus;
+  activeCategory?: MisconceptionCategory;
   onHintStyleChange: (style: HintStyle) => void;
   onResetProfile: () => void;
   dialogOpenSignal: number;
@@ -39,6 +46,7 @@ export function AdaptionMemoryPanel({
   profile,
   memoryContext,
   status,
+  activeCategory,
   onHintStyleChange,
   onResetProfile,
   dialogOpenSignal,
@@ -98,6 +106,16 @@ export function AdaptionMemoryPanel({
 
   const firstTryPct = Math.round(memoryContext.firstTryFixRate * 100);
   const recentEntries = [...profile.recentMisconceptions].reverse().slice(0, 5);
+  const overallMastery = Math.round(
+    CORE_CLINICAL_CATEGORIES.reduce(
+      (sum, category) => sum + (profile.masteryByCategory[category] ?? 0),
+      0
+    ) / CORE_CLINICAL_CATEGORIES.length
+  );
+  const overallMeta = getMasteryLevelMeta(overallMastery);
+  const ringRadius = 26;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - overallMastery / 100);
 
   return (
     <aside
@@ -139,21 +157,72 @@ export function AdaptionMemoryPanel({
         </div>
       </div>
 
-      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.55fr)]">
-        {/* Session stats + preferred hint style */}
+      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(285px,0.92fr)_minmax(0,1.5fr)]">
+        {/* Session stats + Clinical Mastery Index ring + preferred hint style */}
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
-              <p className="text-[11px] font-medium text-[var(--ink-muted)]">Sessions Completed</p>
-              <p className="mt-0.5 font-mono text-xl font-semibold text-[var(--ink-primary)]">
-                {profile.sessionsCompleted}
-              </p>
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+            <div className="relative inline-flex h-16 w-16 shrink-0 items-center justify-center">
+              <svg
+                role="img"
+                viewBox="0 0 64 64"
+                className="clinic-mastery-ring h-16 w-16 -rotate-90"
+              >
+                <title>{`Clinical Mastery Index: ${overallMastery}% (${overallMeta.label})`}</title>
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={ringRadius}
+                  fill="none"
+                  strokeWidth="6"
+                  className="clinic-mastery-track"
+                />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={ringRadius}
+                  fill="none"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringDashOffset}
+                  className="clinic-mastery-fill"
+                  data-level={overallMeta.key}
+                />
+              </svg>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute font-mono text-sm font-bold text-[var(--ink-primary)]"
+              >
+                {overallMastery}%
+              </span>
             </div>
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
-              <p className="text-[11px] font-medium text-[var(--ink-muted)]">First-Try Fix Rate</p>
-              <p className="mt-0.5 font-mono text-xl font-semibold text-[var(--accent-strong)]">
-                {firstTryPct}%
-              </p>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                  Clinical Mastery Index
+                </p>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${overallMeta.badgeClass}`}
+                >
+                  {overallMeta.label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <p className="text-[10.5px] text-[var(--ink-muted)]">Sessions Completed</p>
+                  <p className="font-mono text-base font-semibold leading-tight text-[var(--ink-primary)]">
+                    {profile.sessionsCompleted}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10.5px] text-[var(--ink-muted)]">First-Try Fix Rate</p>
+                  <p className="font-mono text-base font-semibold leading-tight text-[var(--accent-strong)]">
+                    {firstTryPct}%
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -218,44 +287,59 @@ export function AdaptionMemoryPanel({
             const score = Math.round(profile.masteryByCategory[category] ?? 0);
             const meta = CATEGORY_META[category];
             const isRecurring = memoryContext.recurringCategories.includes(category);
-            const tone = score >= 70 ? 'emerald' : isRecurring ? 'amber' : undefined;
+            const isActiveCategory = activeCategory === category;
+            const levelMeta = getMasteryLevelMeta(score);
 
             return (
               <div
                 key={category}
-                className="flex flex-col justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3"
+                className={`flex flex-col justify-between gap-2 rounded-lg border p-3 transition-shadow ${
+                  isActiveCategory
+                    ? 'clinic-category-active bg-[var(--bg-panel)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
+                }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
-                      {meta.shortLabel}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                        {meta.shortLabel}
+                      </p>
+                      {isActiveCategory ? (
+                        <span className="rounded border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[var(--accent-strong)]">
+                          Active Case
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate font-mono text-[10px] text-[var(--ink-muted)]">
                       {category}
                     </p>
                   </div>
                   <span className="shrink-0 font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                    {score}/100
+                    {score}%
                   </span>
                 </div>
 
                 <progress
                   className="clinic-progress"
-                  data-tone={tone}
+                  data-tone={levelMeta.progressTone}
                   max={100}
                   value={score}
                   aria-label={`${meta.label} mastery score`}
                 />
 
-                {isRecurring ? (
-                  <span className="w-fit rounded border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-text)]">
-                    Recurring focus
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={`w-fit rounded-full border px-2 py-0.5 text-[10px] font-semibold ${levelMeta.badgeClass}`}
+                  >
+                    {levelMeta.label}
                   </span>
-                ) : (
-                  <span className="truncate text-[10.5px] text-[var(--ink-muted)]">
-                    {score === 0 ? 'Not yet mastered' : score >= 70 ? 'Strong retention' : 'Building fluency'}
-                  </span>
-                )}
+                  {isRecurring ? (
+                    <span className="w-fit rounded border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-text)]">
+                      Recurring focus
+                    </span>
+                  ) : null}
+                </div>
               </div>
             );
           })}

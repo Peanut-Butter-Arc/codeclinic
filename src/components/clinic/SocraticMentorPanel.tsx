@@ -32,6 +32,8 @@ interface SocraticMentorPanelProps {
   unlockedHintTier: 0 | 1 | 2 | 3;
   onUnlockHintTier: (tier: 1 | 2 | 3) => void;
   verificationResult: VerificationSessionResult | null;
+  onNextCase?: () => void;
+  nextCaseTitle?: string | null;
 }
 
 const TIER_LABELS: Record<1 | 2 | 3, { short: string; title: string; subtitle: string }> = {
@@ -54,22 +56,31 @@ const TIER_LABELS: Record<1 | 2 | 3, { short: string; title: string; subtitle: s
 
 const DIAGRAM_KIND_STYLES: Record<
   DiagramStep['kind'],
-  { badge: string; card: string; label: string }
+  { badge: string; card: string; nodeActive: string; glow: string; label: string; stateBorder: string }
 > = {
   bug: {
-    badge: 'border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber-text)]',
-    card: 'border-[var(--amber-border)] bg-[var(--amber-soft)]',
-    label: 'Bug State',
+    badge: 'border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose-text)]',
+    card: 'border-[var(--rose-border)] bg-[var(--rose-soft)]',
+    nodeActive: 'border-[var(--amber-border)] bg-[var(--amber)] text-[var(--bg-editor)]',
+    glow: 'stepper-node-glow-bug',
+    label: 'Broken Model',
+    stateBorder: 'border-[var(--rose-border)]',
   },
   fix: {
     badge: 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]',
     card: 'border-[var(--emerald-border)] bg-[var(--emerald-soft)]',
-    label: 'Target Invariant',
+    nodeActive: 'border-[var(--emerald-border)] bg-[var(--emerald)] text-[var(--bg-editor)]',
+    glow: 'stepper-node-glow-fix',
+    label: 'Repaired Model',
+    stateBorder: 'border-[var(--emerald-border)]',
   },
   neutral: {
     badge: 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]',
-    card: 'border-[var(--accent-border)] bg-[var(--bg-subtle)]',
-    label: 'Trace Step',
+    card: 'border-[var(--accent-border)] bg-[var(--accent-soft)]',
+    nodeActive: 'border-[var(--accent-border)] bg-[var(--accent)] text-[var(--accent-ink)]',
+    glow: 'stepper-node-glow-neutral',
+    label: 'Invariant',
+    stateBorder: 'border-[var(--accent-border)]',
   },
 };
 
@@ -80,6 +91,8 @@ export function SocraticMentorPanel({
   unlockedHintTier,
   onUnlockHintTier,
   verificationResult,
+  onNextCase,
+  nextCaseTitle,
 }: SocraticMentorPanelProps) {
   const baseId = useId();
   const [selectedTier, setSelectedTier] = useState<1 | 2 | 3>(1);
@@ -155,7 +168,7 @@ export function SocraticMentorPanel({
         {verifier && verificationResult ? (
           <div
             aria-label="Verification report"
-            className={`rounded-xl border p-3.5 ${
+            className={`rounded-xl border p-4 shadow-sm ${
               verifier.hardcodingDetected
                 ? 'border-[var(--rose-border)] bg-[var(--rose-soft)]'
                 : verifier.allPassed
@@ -163,62 +176,139 @@ export function SocraticMentorPanel({
                   : 'border-[var(--amber-border)] bg-[var(--amber-soft)]'
             }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {verifier.hardcodingDetected ? (
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--rose-text)]" aria-hidden="true" />
-                ) : verifier.allPassed ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--emerald-text)]" aria-hidden="true" />
-                ) : (
-                  <XCircle className="h-4 w-4 shrink-0 text-[var(--amber-text)]" aria-hidden="true" />
-                )}
-                <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-                  {verifier.hardcodingDetected
-                    ? 'Hardcoding Detected — Mastery Withheld'
-                    : verifier.allPassed
-                      ? 'Fix Verified Across All Tests'
-                      : 'Keep Debugging — Some Tests Fail'}
-                </h3>
-              </div>
-
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                <TrendingUp className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
-                <span>
-                  {verifier.masteryDelta.delta > 0
-                    ? `+${verifier.masteryDelta.delta} pts`
-                    : `${verifier.masteryDelta.delta} pts`}
-                </span>
-                <span className="font-normal text-[var(--ink-muted)]">
-                  ({verifier.masteryDelta.previousScore}→{verifier.masteryDelta.newScore})
-                </span>
-              </span>
-            </div>
-
             {verifier.hardcodingDetected ? (
-              <p className="mt-2 rounded-lg border border-[var(--rose-border)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium text-[var(--rose-text)]">
-                Your code matched visible counterexamples but failed hidden generalization edge
-                cases. Adaption withheld mastery credit until the root logic generalizes.
-              </p>
-            ) : null}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <ShieldAlert
+                      className="mt-0.5 h-5 w-5 shrink-0 text-[var(--rose-text)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--rose-text)]">
+                        Forensic Anti-Hardcoding Alert
+                      </p>
+                      <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+                        Hardcoding Intercepted — Generalization Failed
+                      </h3>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rose-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--rose-text)]">
+                    Mastery Credit: {verifier.masteryDelta.delta >= 0 ? `+${verifier.masteryDelta.delta}` : verifier.masteryDelta.delta} (Withheld)
+                  </span>
+                </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2">
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
-                  Visible Tests
-                </p>
-                <p className="mt-0.5 font-mono text-base font-semibold text-[var(--ink-primary)]">
-                  {verifier.visiblePassed}/{verifier.visibleTotal}
+                <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--amber-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-semibold text-[var(--amber-text)]">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Visible {verifier.visiblePassed}/{verifier.visibleTotal} Passed
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-bold text-[var(--rose-text)]">
+                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hidden {verifier.hiddenTotal - verifier.hiddenPassed}/{verifier.hiddenTotal} Failed
+                  </span>
+                </div>
+
+                <p className="rounded-lg border border-[var(--rose-border)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium leading-relaxed text-[var(--rose-text)]">
+                  Your code matched visible counterexamples but failed hidden generalization edge
+                  cases. Adaption withheld mastery credit until the root logic generalizes.
                 </p>
               </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2">
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
-                  Hidden Generalization
-                </p>
-                <p className="mt-0.5 font-mono text-base font-semibold text-[var(--ink-primary)]">
-                  {verifier.hiddenPassed}/{verifier.hiddenTotal}
-                </p>
+            ) : verifier.allPassed ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-[var(--emerald-text)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--emerald-text)]">
+                        Clinical Clearance
+                      </p>
+                      <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+                        Mental Model Verified ✓
+                      </h3>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--emerald-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--emerald-text)]">
+                    <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {verifier.masteryDelta.delta >= 0
+                        ? `+${verifier.masteryDelta.delta}`
+                        : verifier.masteryDelta.delta}{' '}
+                      Mastery
+                    </span>
+                    <span className="font-normal text-[var(--ink-muted)]">
+                      ({verifier.masteryDelta.previousScore}→{verifier.masteryDelta.newScore})
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--emerald-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-semibold text-[var(--emerald-text)]">
+                    Visible {verifier.visiblePassed}/{verifier.visibleTotal} Passed
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--emerald-border)] bg-[var(--bg-panel)] px-2.5 py-1 font-semibold text-[var(--emerald-text)]">
+                    Hidden {verifier.hiddenPassed}/{verifier.hiddenTotal} Passed
+                  </span>
+                </div>
+
+                {onNextCase ? (
+                  <button
+                    type="button"
+                    onClick={onNextCase}
+                    className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--emerald-text)] px-3.5 text-xs font-bold text-[var(--bg-panel)] shadow-sm transition hover:opacity-92 sm:w-auto"
+                  >
+                    <span>
+                      Next Clinical Case{nextCaseTitle ? `: ${nextCaseTitle}` : ''}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <XCircle className="h-4 w-4 shrink-0 text-[var(--amber-text)]" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                      Keep Debugging — Some Tests Fail
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                    <TrendingUp className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
+                    <span>
+                      {verifier.masteryDelta.delta > 0
+                        ? `+${verifier.masteryDelta.delta} pts`
+                        : `${verifier.masteryDelta.delta} pts`}
+                    </span>
+                    <span className="font-normal text-[var(--ink-muted)]">
+                      ({verifier.masteryDelta.previousScore}→{verifier.masteryDelta.newScore})
+                    </span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+                      Visible Tests
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-semibold text-[var(--ink-primary)]">
+                      {verifier.visiblePassed}/{verifier.visibleTotal}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+                      Hidden Generalization
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-semibold text-[var(--ink-primary)]">
+                      {verifier.hiddenPassed}/{verifier.hiddenTotal}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-primary)]">
               {verifier.feedback}
@@ -480,24 +570,25 @@ export function SocraticMentorPanel({
               })}
             </div>
 
-            {/* Interactive Visual Mental-Model Step Diagram */}
+            {/* Interactive Visual Mental-Model Step Diagram (Connected State-Machine Stepper) */}
             {diagramSteps.length > 0 && currentStep ? (
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                     Interactive Mental-Model Trace
                   </h3>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setActiveStepIndex((prev) => Math.max(0, prev - 1))}
                       disabled={safeStepIndex === 0}
                       aria-label="Previous trace step"
-                      className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Prev</span>
                     </button>
-                    <span className="px-1.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                    <span className="px-1 font-mono text-[11px] font-semibold text-[var(--ink-secondary)]">
                       {safeStepIndex + 1}/{diagramSteps.length}
                     </span>
                     <button
@@ -507,33 +598,51 @@ export function SocraticMentorPanel({
                       }
                       disabled={safeStepIndex >= diagramSteps.length - 1}
                       aria-label="Next trace step"
-                      className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] disabled:opacity-40"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] px-2 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
+                      <span>Next</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
-                {/* Step timeline selector */}
-                <ol className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Trace steps">
+                {/* Connected horizontal progress nodes */}
+                <ol
+                  className="mt-3.5 flex items-center justify-between"
+                  aria-label="Mental-model state transitions"
+                >
                   {diagramSteps.map((step, index) => {
                     const isCurrent = index === safeStepIndex;
+                    const isCompleted = index < safeStepIndex;
                     const kindStyle = DIAGRAM_KIND_STYLES[step.kind];
                     return (
-                      <li key={`${step.step}-${index}`}>
+                      <li
+                        key={`${step.step}-${index}`}
+                        className={`flex items-center ${index < diagramSteps.length - 1 ? 'flex-1' : ''}`}
+                      >
                         <button
                           type="button"
                           onClick={() => setActiveStepIndex(index)}
                           aria-current={isCurrent ? 'step' : undefined}
-                          className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                          aria-label={`Step ${step.step}: ${step.title} (${kindStyle.label})`}
+                          className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-bold transition ${
                             isCurrent
-                              ? `${kindStyle.badge} ring-1 ring-current`
-                              : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                              ? `${kindStyle.nodeActive} ${kindStyle.glow}`
+                              : isCompleted
+                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                                : 'border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-muted)] hover:border-[var(--accent-border)] hover:text-[var(--ink-primary)]'
                           }`}
                         >
-                          <span className="font-mono font-semibold">{step.step}.</span>
-                          <span className="max-w-[11ch] truncate">{step.title}</span>
+                          {step.step}
                         </button>
+                        {index < diagramSteps.length - 1 ? (
+                          <span
+                            aria-hidden="true"
+                            className={`h-[2px] flex-1 transition-colors ${
+                              isCompleted ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
+                            }`}
+                          />
+                        ) : null}
                       </li>
                     );
                   })}
@@ -541,12 +650,12 @@ export function SocraticMentorPanel({
 
                 {/* Active step detail card */}
                 <div
-                  className={`mt-2.5 rounded-lg border p-3 ${DIAGRAM_KIND_STYLES[currentStep.kind].card}`}
+                  className={`mt-3 rounded-lg border p-3.5 ${DIAGRAM_KIND_STYLES[currentStep.kind].card}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       {currentStep.kind === 'bug' ? (
-                        <AlertTriangle className="h-3.5 w-3.5 text-[var(--amber-text)]" aria-hidden="true" />
+                        <AlertTriangle className="h-3.5 w-3.5 text-[var(--rose-text)]" aria-hidden="true" />
                       ) : currentStep.kind === 'fix' ? (
                         <CheckCircle2 className="h-3.5 w-3.5 text-[var(--emerald-text)]" aria-hidden="true" />
                       ) : (
@@ -557,16 +666,21 @@ export function SocraticMentorPanel({
                       </h4>
                     </div>
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${DIAGRAM_KIND_STYLES[currentStep.kind].badge}`}
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide ${DIAGRAM_KIND_STYLES[currentStep.kind].badge}`}
                     >
                       {DIAGRAM_KIND_STYLES[currentStep.kind].label}
                     </span>
                   </div>
 
-                  <p className="mt-2 rounded bg-[var(--bg-panel)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-primary)]">
-                    {currentStep.stateLabel}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  <div
+                    className={`mt-2.5 rounded-md border bg-[var(--bg-editor)] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-slate-100 ${DIAGRAM_KIND_STYLES[currentStep.kind].stateBorder}`}
+                  >
+                    <span className="mr-1.5 select-none text-slate-400" aria-hidden="true">
+                      state&gt;
+                    </span>
+                    <code>{currentStep.stateLabel}</code>
+                  </div>
+                  <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-primary)]">
                     {currentStep.explanation}
                   </p>
                 </div>
