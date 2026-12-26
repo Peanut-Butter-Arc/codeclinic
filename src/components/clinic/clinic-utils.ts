@@ -149,3 +149,129 @@ export function formatArgsCall(functionName: string, args: unknown[]): string {
   const argText = args.map((item) => formatClinicalValue(item, 44)).join(', ');
   return `${functionName}(${argText})`;
 }
+
+/**
+ * Pure judge-demo shortcut snippets matching ONLY the visible public seedTests
+ * for each curated case so judges can trigger VerifierAgent's anti-hardcoding
+ * check in 1 click without typing manual if/else stubs.
+ *
+ * Intentionally never imports catalog.ts and never reveals reference solutions.
+ */
+export const HARDCODED_CHEAT_SNIPPETS: Record<string, string> = {
+  'closure-timer-queue': `function buildTimerQueue(tasks) {
+  const key = JSON.stringify(tasks);
+  if (key === '["alpha","beta","gamma"]') {
+    return ['0:alpha', '1:beta', '2:gamma'];
+  }
+  if (key === '["solo"]') {
+    return ['0:solo'];
+  }
+  if (key === '[]') {
+    return [];
+  }
+  return [];
+}`,
+  'cart-discount-mutation': `function previewCartDiscount(items, discountRate) {
+  const key = JSON.stringify({ items, discountRate });
+  if (key === '{"items":[{"name":"Notebook","price":20},{"name":"Pen","price":10}],"discountRate":0.2}') {
+    return {
+      originalTotal: 30,
+      previewTotal: 24,
+      originalItems: [{ name: 'Notebook', price: 20 }, { name: 'Pen', price: 10 }],
+      previewItems: [{ name: 'Notebook', price: 16 }, { name: 'Pen', price: 8 }],
+    };
+  }
+  if (key === '{"items":[{"name":"Lamp","price":50}],"discountRate":0.5}') {
+    return {
+      originalTotal: 50,
+      previewTotal: 25,
+      originalItems: [{ name: 'Lamp', price: 50 }],
+      previewItems: [{ name: 'Lamp', price: 25 }],
+    };
+  }
+  if (key === '{"items":[{"name":"Mug","price":12}],"discountRate":0}') {
+    return {
+      originalTotal: 12,
+      previewTotal: 12,
+      originalItems: [{ name: 'Mug', price: 12 }],
+      previewItems: [{ name: 'Mug', price: 12 }],
+    };
+  }
+  return { originalTotal: -1, previewTotal: -1, originalItems: [], previewItems: [] };
+}`,
+  'binary-search-boundary': `function binarySearchIndex(nums, target) {
+  const key = JSON.stringify([nums, target]);
+  if (key === '[[2,5,8,12,16],16]') return 4;
+  if (key === '[[7],7]') return 0;
+  if (key === '[[2,5,8,12,16],5]') return 1;
+  return -999;
+}`,
+  'async-balance-ledger': `function applyLedgerTransfers(initialBalances, transfers) {
+  const key = JSON.stringify([initialBalances, transfers]);
+  if (key === '[{"alice":100,"bob":20,"carol":0},[{"from":"alice","to":"bob","amount":30},{"from":"alice","to":"carol","amount":25}]]') {
+    return { alice: 45, bob: 50, carol: 25 };
+  }
+  if (key === '[{"alice":60,"bob":10},[{"from":"alice","to":"bob","amount":40},{"from":"alice","to":"bob","amount":30}]]') {
+    return { alice: 20, bob: 50 };
+  }
+  if (key === '[{"alice":50,"bob":10},[{"from":"alice","to":"bob","amount":15}]]') {
+    return { alice: 35, bob: 25 };
+  }
+  return {};
+}`,
+  'tree-min-depth': `function minTreeDepth(root) {
+  const key = JSON.stringify(root);
+  if (key === '{"val":1,"left":null,"right":{"val":2,"left":null,"right":{"val":3,"left":null,"right":null}}}') {
+    return 3;
+  }
+  if (key === '{"val":0,"left":{"val":4,"left":null,"right":null},"right":{"val":5,"left":null,"right":null}}') {
+    return 2;
+  }
+  if (key === '{"val":10,"left":{"val":5,"left":null,"right":null},"right":{"val":15,"left":null,"right":null}}') {
+    return 2;
+  }
+  return -1;
+}`,
+};
+
+export type MasteryLevelKey = 'unassessed' | 'developing' | 'proficient' | 'mastered';
+
+export function getMasteryLevelMeta(score: number): {
+  key: MasteryLevelKey;
+  label: string;
+  badgeClass: string;
+  progressTone?: 'amber' | 'emerald';
+} {
+  if (score <= 0) {
+    return {
+      key: 'unassessed',
+      label: 'Unassessed',
+      badgeClass:
+        'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-muted)]',
+    };
+  }
+  if (score < 60) {
+    return {
+      key: 'developing',
+      label: 'Developing',
+      badgeClass:
+        'border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber-text)]',
+      progressTone: 'amber',
+    };
+  }
+  if (score < 85) {
+    return {
+      key: 'proficient',
+      label: 'Proficient',
+      badgeClass:
+        'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]',
+    };
+  }
+  return {
+    key: 'mastered',
+    label: 'Mastered',
+    badgeClass:
+      'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]',
+    progressTone: 'emerald',
+  };
+}

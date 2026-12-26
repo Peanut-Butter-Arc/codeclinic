@@ -3,11 +3,19 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ChevronDown,
+  ChevronUp,
   Code2,
+  Database,
   Eye,
+  Loader2,
   Moon,
+  Play,
+  ShieldCheck,
+  Sparkles,
   Stethoscope,
   Sun,
+  Workflow,
 } from 'lucide-react';
 import {
   buildAdaptionMemoryContext,
@@ -145,6 +153,8 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
   const [politeAnnouncement, setPoliteAnnouncement] = useState<string>('');
   const [assertiveAnnouncement, setAssertiveAnnouncement] = useState<string>('');
   const [dialogOpenSignal, setDialogOpenSignal] = useState<number>(0);
+  const [showOverview, setShowOverview] = useState<boolean>(true);
+  const overviewContentId = useId();
 
   const isCustomCase = activeCaseId === CUSTOM_CASE_ID;
   const activeCase = isCustomCase ? null : (cases.find((item) => item.id === activeCaseId) ?? null);
@@ -773,6 +783,30 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
 
   const activeTabId = `${caseTabBaseId}-tab-${activeCaseId}`;
 
+  const nextCase = useMemo(() => {
+    if (cases.length === 0) return null;
+    if (isCustomCase) return cases[0];
+    const currentIdx = cases.findIndex((item) => item.id === activeCaseId);
+    if (currentIdx === -1) return cases[0];
+    if (cases.length === 1) return null;
+    return cases[(currentIdx + 1) % cases.length];
+  }, [activeCaseId, cases, isCustomCase]);
+
+  const handleNextCase = useCallback(() => {
+    if (!nextCase) return;
+    handleSelectCase(nextCase.id);
+    const tabIdx = cases.findIndex((item) => item.id === nextCase.id);
+    if (tabIdx >= 0) {
+      caseTabRefs.current[tabIdx]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [cases, handleSelectCase, nextCase]);
+
+  const handleCheatDemoLoaded = useCallback(() => {
+    setPoliteAnnouncement(
+      'Judge demo loaded: hardcoded visible tests only. Click Verify My Fix to watch VerifierAgent catch it.'
+    );
+  }, []);
+
   return (
     <div className="min-h-dvh">
       <a href="#clinic-main" className="skip-link visually-hidden">
@@ -870,6 +904,139 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
         tabIndex={-1}
         className="mx-auto flex max-w-[1640px] flex-col gap-4 px-4 py-4 outline-none sm:px-6"
       >
+        {/* Collapsible Product Pitch Hero Strip */}
+        {showOverview ? (
+          <section
+            aria-labelledby="clinic-hero-heading"
+            className="clinic-hero overflow-hidden p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wide text-[var(--accent-strong)]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                ForgeHacks 2026 · AI + Education
+              </span>
+              <button
+                type="button"
+                aria-expanded={true}
+                aria-controls={overviewContentId}
+                onClick={() => setShowOverview(false)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]"
+              >
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hide Overview</span>
+              </button>
+            </div>
+
+            <div id={overviewContentId} className="mt-3 space-y-4">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-3xl space-y-1.5">
+                  <h2
+                    id="clinic-hero-heading"
+                    className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl"
+                  >
+                    Stop copying AI fixes. Repair the broken mental model.
+                  </h2>
+                  <p className="text-xs leading-relaxed text-[var(--ink-secondary)] sm:text-sm">
+                    Four collaborating agents diagnose JS misconceptions, prove bugs with live
+                    isolated counterexamples (≤ 250ms), coach via a zero-leak 3-tier Socratic
+                    ladder, and adapt via Adaption memory.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleRunRounds}
+                    disabled={isDiagnosing || isVerifying || !code.trim() || !activeFunctionName.trim()}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
+                  >
+                    {isDiagnosing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{isDiagnosing ? 'Running Live Demo…' : 'Launch Live 4-Agent Demo'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDialogOpenSignal((prev) => prev + 1)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-panel)] px-3.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)] sm:text-sm"
+                  >
+                    <Eye className="h-4 w-4 text-[var(--accent-strong)]" aria-hidden="true" />
+                    <span>Inspect Adaption Memory</span>
+                  </button>
+                </div>
+              </div>
+
+              <ul
+                aria-label="Core architecture pillars"
+                className="grid grid-cols-1 gap-2 md:grid-cols-3"
+              >
+                <li className="clinic-hero-pillar flex items-start gap-2.5 px-3 py-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                    <Workflow className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                      4-Agent Clinical Rounds
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      Triage → TestBench ⇄ Retry → Socratic → Verifier
+                    </p>
+                  </div>
+                </li>
+
+                <li className="clinic-hero-pillar flex items-start gap-2.5 px-3 py-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                      Zero-Leak &amp; Isolated VM
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      ADR-001 Guardrail · ADR-002 ≤250ms node:vm
+                    </p>
+                  </div>
+                </li>
+
+                <li className="clinic-hero-pillar flex items-start gap-2.5 px-3 py-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--sky-border)] bg-[var(--sky-soft)] text-[var(--sky-text)]">
+                    <Database className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                      Adaption Continuous Memory
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      Persistent misconception profile + anti-hardcoding
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </section>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2 shadow-sm">
+            <p className="truncate text-xs text-[var(--ink-secondary)]">
+              <strong className="font-semibold text-[var(--ink-primary)]">
+                Stop copying AI fixes.
+              </strong>{' '}
+              4-agent diagnosis · ≤250ms isolated VM · zero-leak Socratic coaching.
+            </p>
+            <button
+              type="button"
+              aria-expanded={false}
+              onClick={() => setShowOverview(true)}
+              className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent-strong)] transition hover:opacity-90"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Show Overview</span>
+            </button>
+          </div>
+        )}
+
         {/* Case Selection Ribbon (Single-row accessible tablist) */}
         <div className="clinic-panel overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2">
@@ -903,7 +1070,7 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => handleSelectCase(tab.id)}
                   onKeyDown={(event) => handleCaseTabKeyDown(event, index)}
-                  className="clinic-tab inline-flex items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-xs font-semibold"
+                  className="clinic-tab inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2.5 text-xs font-semibold"
                 >
                   {tab.id === CUSTOM_CASE_ID ? (
                     <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -938,6 +1105,7 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
               onRunRounds={handleRunRounds}
               onVerifyFix={handleVerifyFix}
               onResetCase={handleResetCase}
+              onCheatDemoLoaded={handleCheatDemoLoaded}
             />
 
             <AgentRoundsPanel
@@ -948,6 +1116,7 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
               retriesUsed={retriesUsed}
               sessionError={sessionError}
               isDiagnosing={isDiagnosing}
+              inferenceMode={status.mode}
               onRetryRounds={handleRunRounds}
             />
 
@@ -959,6 +1128,8 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
                 unlockedHintTier={unlockedHintTier}
                 onUnlockHintTier={handleUnlockHintTier}
                 verificationResult={verificationResult}
+                onNextCase={nextCase ? handleNextCase : undefined}
+                nextCaseTitle={nextCase?.title ?? null}
               />
             </div>
           </div>
@@ -969,6 +1140,7 @@ export function ClinicStudio({ cases, initialStatus }: ClinicStudioProps) {
           profile={profile}
           memoryContext={memoryContext}
           status={status}
+          activeCategory={activeCategory}
           onHintStyleChange={handleHintStyleChange}
           onResetProfile={handleResetProfile}
           dialogOpenSignal={dialogOpenSignal}

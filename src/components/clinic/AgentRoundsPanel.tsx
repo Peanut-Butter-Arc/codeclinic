@@ -5,9 +5,11 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Clock,
   FlaskConical,
   Loader2,
   RefreshCw,
@@ -20,6 +22,7 @@ import {
   AgentId,
   ClinicStreamEvent,
   CounterexampleCase,
+  InferenceMode,
   SandboxStatus,
   TestBenchOutput,
 } from '@/lib/types/clinic';
@@ -39,6 +42,7 @@ interface AgentRoundsPanelProps {
   retriesUsed: number;
   sessionError: string | null;
   isDiagnosing: boolean;
+  inferenceMode: InferenceMode;
   onRetryRounds: () => void;
 }
 
@@ -74,12 +78,35 @@ export function AgentRoundsPanel({
   retriesUsed,
   sessionError,
   isDiagnosing,
+  inferenceMode,
   onRetryRounds,
 }: AgentRoundsPanelProps) {
   const tableCaptionId = useId();
-  const hasRetryEvent = retriesUsed > 0 || events.some((event) => event.type === 'agent_retry');
+  const isAnyRetrying = AGENT_ORDER.some((id) => agentStates[id].status === 'retrying');
+  const hasRetryEvent =
+    retriesUsed > 0 || isAnyRetrying || events.some((event) => event.type === 'agent_retry');
 
-  const displayCases = verifierCases && verifierCases.length > 0 ? verifierCases : (testbench?.cases ?? []);
+  const sessionCompleteEvent = events.find(
+    (event): event is Extract<ClinicStreamEvent, { type: 'session_complete' }> =>
+      event.type === 'session_complete'
+  );
+  const summedLatencyMs = AGENT_ORDER.reduce(
+    (sum, id) => sum + (agentStates[id].latencyMs ?? 0),
+    0
+  );
+  const displayTotalLatencyMs = sessionCompleteEvent
+    ? Math.round(sessionCompleteEvent.totalLatencyMs)
+    : Math.round(summedLatencyMs);
+  const effectiveMode: InferenceMode = sessionCompleteEvent?.mode ?? inferenceMode;
+  const hasTelemetry =
+    events.length > 0 ||
+    isDiagnosing ||
+    AGENT_ORDER.some((id) => agentStates[id].status !== 'idle');
+
+  const displayCases =
+    verifierCases && verifierCases.length > 0 ? verifierCases : (testbench?.cases ?? []);
+  const passedCaseCount = displayCases.filter((item) => item.passed).length;
+  const retryCount = retriesUsed > 0 ? retriesUsed : hasRetryEvent ? 1 : 0;
   const tableTitle =
     verifierCases && verifierCases.length > 0
       ? 'Latest VerifierAgent Visible Results'
@@ -100,8 +127,8 @@ export function AgentRoundsPanel({
         </div>
         {hasRetryEvent ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--amber-text)]">
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            {retriesUsed || 1} retry handoff
+            <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+            <span>Retry Loop{retryCount > 0 ? ` (${retryCount})` : ''}</span>
           </span>
         ) : (
           <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
@@ -110,31 +137,90 @@ export function AgentRoundsPanel({
         )}
       </div>
 
+      {/* Live Session Telemetry Strip */}
+      {hasTelemetry ? (
+        <div
+          aria-label="Live session telemetry"
+          className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2 font-mono text-[10.5px]"
+        >
+          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--ink-secondary)]">
+            <Clock className="h-3 w-3 text-[var(--accent-strong)]" aria-hidden="true" />
+            <span>
+              {sessionCompleteEvent ? '' : '~'}
+              {displayTotalLatencyMs}ms
+            </span>
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-semibold ${
+              effectiveMode === 'adaption-live'
+                ? 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]'
+                : 'border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber-text)]'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                effectiveMode === 'adaption-live' ? 'bg-[var(--emerald)]' : 'bg-[var(--amber)]'
+              }`}
+              aria-hidden="true"
+            />
+            {effectiveMode === 'adaption-live' ? 'Adaption Live' : 'Clinical Offline Fallback'}
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 ${
+              retryCount > 0
+                ? 'border-[var(--amber-border)] bg-[var(--amber-soft)] font-semibold text-[var(--amber-text)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
+            }`}
+          >
+            <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+            {retryCount} {retryCount === 1 ? 'retry' : 'retries'}
+          </span>
+
+          {displayCases.length > 0 ? (
+            <span
+              className={`ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${
+                passedCaseCount === displayCases.length
+                  ? 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]'
+                  : 'border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose-text)]'
+              }`}
+            >
+              {passedCaseCount}/{displayCases.length} passed
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* 4-Agent Stepper Graph */}
-      <div className="border-b border-[var(--border-subtle)] p-3.5">
+      <div className="agent-circuit-container border-b border-[var(--border-subtle)] p-3.5">
         <ol
           aria-label="Multi-agent clinical pipeline"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          className="agent-circuit-list"
         >
-          {AGENT_ORDER.map((agentId) => {
+          {AGENT_ORDER.map((agentId, index) => {
             const meta = AGENT_META[agentId];
             const state = agentStates[agentId];
             const Icon = AGENT_ICONS[agentId];
             const isActive = state.status === 'running' || state.status === 'retrying';
+            const stageNum = String(index + 1).padStart(2, '0');
 
             return (
               <li
                 key={agentId}
-                className={`relative flex min-w-0 flex-col gap-1.5 rounded-lg border p-2.5 transition-colors ${NODE_TONE_CLASSES[state.status]}`}
+                className={`agent-circuit-item flex min-w-0 flex-col gap-1.5 rounded-lg border p-2.5 transition-colors ${NODE_TONE_CLASSES[state.status]}`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
                     {isActive ? (
                       <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
                     ) : (
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden={true} />
                     )}
                     <span className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                      <span className="mr-1 font-mono text-[10px] font-bold opacity-75">
+                        {stageNum}
+                      </span>
                       {meta.shortName}
                     </span>
                   </span>
@@ -145,7 +231,7 @@ export function AgentRoundsPanel({
                   ) : state.status === 'retrying' ? (
                     <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[var(--amber-text)]" aria-hidden="true" />
                   ) : state.status === 'running' ? (
-                    <span className="clinic-pulse-dot h-2 w-2 rounded-full bg-[var(--accent-strong)]" aria-hidden="true" />
+                    <span className="clinic-pulse-dot h-2 w-2 shrink-0 rounded-full bg-[var(--accent-strong)]" aria-hidden="true" />
                   ) : null}
                 </div>
 
@@ -165,6 +251,12 @@ export function AgentRoundsPanel({
                     {state.mode === 'adaption-live' ? 'Live' : 'Fallback'}
                   </span>
                 ) : null}
+
+                {index < AGENT_ORDER.length - 1 ? (
+                  <span className="agent-circuit-arrow" aria-hidden="true">
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                ) : null}
               </li>
             );
           })}
@@ -172,9 +264,9 @@ export function AgentRoundsPanel({
 
         {hasRetryEvent ? (
           <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-2 text-xs text-[var(--amber-text)]">
-            <RefreshCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <ArrowLeftRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <p>
-              <strong className="font-semibold">TestBench ⇄ Triage retry triggered:</strong>{' '}
+              <strong className="font-semibold">⇄ Retry Loop triggered (TestBench ⇄ Triage):</strong>{' '}
               {testbench?.retryReason ??
                 'Counterexample did not reproduce a failure initially, so execution evidence was handed back to TriageAgent.'}
             </p>
@@ -212,7 +304,19 @@ export function AgentRoundsPanel({
             <Terminal className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
             {tableTitle}
           </h3>
-          {testbench ? (
+          {verifierCases && verifierCases.length > 0 ? (
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                passedCaseCount === displayCases.length
+                  ? 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]'
+                  : 'border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose-text)]'
+              }`}
+            >
+              {passedCaseCount === displayCases.length
+                ? `${passedCaseCount}/${displayCases.length} visible passed`
+                : `${displayCases.length - passedCaseCount} visible failed`}
+            </span>
+          ) : testbench ? (
             <span
               className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                 testbench.reproducedFailure
@@ -251,29 +355,48 @@ export function AgentRoundsPanel({
                 <tbody>
                   {displayCases.map((item, idx) => (
                     <tr key={`${item.label}-${idx}`}>
-                      <th scope="row" className="min-w-[104px]">
-                        <span className="flex items-center gap-1.5">
+                      <th scope="row" className="min-w-[116px]">
+                        <div className="flex flex-col gap-1">
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                item.passed ? 'bg-[var(--emerald)]' : 'bg-[var(--rose)]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span>{item.label}</span>
+                          </span>
                           <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${
-                              item.passed ? 'bg-[var(--emerald)]' : 'bg-[var(--rose)]'
+                            className={`w-fit rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase leading-none ${
+                              item.passed
+                                ? 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]'
+                                : 'border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose-text)]'
                             }`}
-                            aria-hidden="true"
-                          />
-                          <span>{item.label}</span>
-                        </span>
+                          >
+                            {item.passed ? 'PASS' : 'FAIL'}
+                          </span>
+                        </div>
                       </th>
                       <td className="font-mono text-[11px] text-[var(--ink-secondary)]">
                         {formatClinicalValue(item.args, 42)}
                       </td>
-                      <td className="font-mono text-[11px] text-[var(--emerald-text)]">
-                        {formatClinicalValue(item.expected, 36)}
+                      <td>
+                        <span className="inline-block rounded border border-[var(--emerald-border)] bg-[var(--emerald-soft)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--emerald-text)]">
+                          {formatClinicalValue(item.expected, 36)}
+                        </span>
                       </td>
-                      <td
-                        className={`font-mono text-[11px] ${
-                          item.passed ? 'text-[var(--emerald-text)]' : 'text-[var(--rose-text)]'
-                        }`}
-                      >
-                        {item.error ? item.error : formatClinicalValue(item.actual, 36)}
+                      <td>
+                        <span
+                          className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10.5px] ${
+                            item.passed
+                              ? 'border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald-text)]'
+                              : item.status === 'syntax_error' || item.status === 'missing_function'
+                                ? 'border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber-text)]'
+                                : 'border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose-text)]'
+                          }`}
+                        >
+                          {item.error ? item.error : formatClinicalValue(item.actual, 36)}
+                        </span>
                       </td>
                       <td>
                         <span
